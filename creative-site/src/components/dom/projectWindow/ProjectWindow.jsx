@@ -44,7 +44,8 @@ export function ProjectWindowProvider({ children }) {
     (item, trigger) => {
       caller.current = {
         trigger,
-        url: router.asPath,
+        url: window.location.pathname + window.location.search + window.location.hash,
+        scrollTop: document.getElementById('main')?.scrollTop,
         historyKey: window.navigation?.currentEntry?.key,
       };
       const base = router.asPath.split('#')[0];
@@ -71,7 +72,7 @@ export function ProjectWindowProvider({ children }) {
     const { lenis } = useStore.getState();
     const running = lenis && !lenis.isStopped;
     if (running) lenis.stop();
-    const start = main ? main.scrollTop : window.scrollY;
+    const start = caller.current?.scrollTop ?? (main ? main.scrollTop : window.scrollY);
     modal.showModal();
     setReady(false);
     setSlow(false);
@@ -80,9 +81,16 @@ export function ProjectWindowProvider({ children }) {
       window.clearTimeout(timer);
       modal.close();
       if (running) lenis.start();
-      if (main && lenis) lenis.scrollTo(start, { immediate: true, force: true });
-      else if (main) main.scrollTop = start;
-      else window.scrollTo({ top: start, behavior: 'instant' });
+      const restore = () => {
+        if (dialog.current?.open || !trigger?.isConnected) return;
+        if (main) {
+          main.scrollTop = start;
+          lenis?.resize();
+        } else window.scrollTo({ top: start, behavior: 'instant' });
+      };
+      restore();
+      // The browser restores nested focus and history after popstate.
+      requestAnimationFrame(restore);
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [project]);

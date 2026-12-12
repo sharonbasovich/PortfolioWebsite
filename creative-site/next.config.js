@@ -13,6 +13,7 @@ const nextConfig = {
   // compiler: {
   //   styledComponents: true,
   // },
+  devIndicators: { buildActivity: false },
   reactStrictMode: false, // Recommended for the `pages` directory, default in `app`.
 
   images: { unoptimized: isStaticExport },

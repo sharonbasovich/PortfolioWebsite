@@ -5,8 +5,8 @@ import styles from './LionsProjectArt.module.scss';
 function getScrollProgress(track, scroller) {
   const height = scroller?.clientHeight || window.innerHeight;
   const top = track.getBoundingClientRect().top - (scroller?.getBoundingClientRect().top || 0);
-  const distance = Math.min(track.offsetHeight, height * 1.2) * 0.6 + height * 0.65;
-  return Math.min(1, Math.max(0, (height * 0.85 - top) / Math.max(1, distance)));
+  const distance = Math.min(track.offsetHeight, height * 1.2) * 0.62 + height * 0.37;
+  return Math.min(1, Math.max(0, (height * 1.03 - top) / Math.max(1, distance)));
 }
 
 export default function LionsProjectArt({ priority = false, decorative = false }) {
@@ -26,13 +26,30 @@ export default function LionsProjectArt({ priority = false, decorative = false }
     let loading = false;
     let failed = false;
     let cancelled = false;
+    let targetYaw = 0;
+    let yaw = 0;
+    let lastTime = 0;
+    const move = event => {
+      if (event.pointerType === 'touch') return;
+      const rect = box.getBoundingClientRect();
+      targetYaw = ((event.clientX - rect.left) / rect.width - .5) * 1.35;
+      requestDraw();
+    };
+    const leave = () => {
+      targetYaw = 0;
+      requestDraw();
+    };
 
-    function draw() {
+    function draw(time) {
       frame = 0;
       if (!inRange || !scene || motion.matches || failed || document.hidden) return;
       const { clientWidth, clientHeight } = box;
       if (clientWidth === 0 || clientHeight === 0) return;
-      const reveal = scene.draw(getScrollProgress(track, scroller), clientWidth, clientHeight);
+      const delta = Math.min(50, time - lastTime);
+      lastTime = time;
+      yaw += (targetYaw - yaw) * (1 - Math.exp(-delta * .012));
+      const reveal = scene.draw(getScrollProgress(track, scroller), clientWidth, clientHeight, yaw);
+      if (Math.abs(yaw - targetYaw) > .001) requestDraw();
       box.dataset.lionsReveal = reveal.toFixed(3);
       box.dataset.lionsReady = 'true';
     }
@@ -92,6 +109,8 @@ export default function LionsProjectArt({ priority = false, decorative = false }
     const resize = new ResizeObserver(requestDraw);
     observer.observe(box);
     resize.observe(box);
+    box.addEventListener('pointermove',move);
+    box.addEventListener('pointerleave',leave);
     eventTarget.addEventListener('scroll', requestDraw, { passive: true });
     document.addEventListener('visibilitychange', requestDraw);
     motion.addEventListener('change', onPreferenceChange);
@@ -102,6 +121,8 @@ export default function LionsProjectArt({ priority = false, decorative = false }
       observer.disconnect();
       resize.disconnect();
       cancelAnimationFrame(frame);
+      box.removeEventListener('pointermove',move);
+      box.removeEventListener('pointerleave',leave);
       eventTarget.removeEventListener('scroll', requestDraw);
       document.removeEventListener('visibilitychange', requestDraw);
       motion.removeEventListener('change', onPreferenceChange);

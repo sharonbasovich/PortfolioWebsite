@@ -191,7 +191,7 @@ export default function SandTitle({ name = false, field = false }) {
       const bottom = Math.min(height, Math.ceil(baseline + metrics.actualBoundingBoxDescent + 1));
       const area = (right - left) * (bottom - top);
       const grainWidth = clamp(parseFloat(style.fontSize) / 85, 0.55, 1.45);
-      const attempts = Math.min(58000, Math.ceil(area / (grainWidth * grainWidth * 1.8)));
+      const attempts = Math.min(85000, Math.ceil(area / (grainWidth * grainWidth * 1.12)));
       const radius = Math.min(parseFloat(style.fontSize) * 0.65, 78);
       grains = [];
       for (let i = 0; i < attempts; i += 1) {

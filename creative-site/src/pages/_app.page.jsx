@@ -8,5 +8,9 @@ const PortfolioApp = dynamic(() => import('@src/components/dom/PortfolioApp'));
 
 export default function MyApp(props) {
   const { Component, pageProps, router } = props;
-  return <ProjectWindowProvider>{router.pathname === '/story' ? <Component {...pageProps} /> : <PortfolioApp {...props} />}</ProjectWindowProvider>;
+  return (
+    <ProjectWindowProvider>
+      {['/', '/story'].includes(router.pathname) ? <Component {...pageProps} /> : <PortfolioApp {...props} />}
+    </ProjectWindowProvider>
+  );
 }

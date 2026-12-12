@@ -167,7 +167,7 @@ export async function createLionsRobotScene(canvas) {
     let previousWidth = 0;
     let previousHeight = 0;
     return {
-      draw(progress, width, height) {
+      draw(progress, width, height, yaw = 0) {
         if (width !== previousWidth || height !== previousHeight) {
           previousWidth = width;
           previousHeight = height;
@@ -181,7 +181,7 @@ export async function createLionsRobotScene(canvas) {
         }
         gridReveal.value = MathUtils.smoothstep(progress, 0.035, 0.34);
         modelReveal.value = MathUtils.smoothstep(progress, 0.10, 0.76);
-        pivot.rotation.y = INITIAL_YAW + 2.45 * MathUtils.smoothstep(progress, 0.23, 1);
+        pivot.rotation.y = INITIAL_YAW + 1.78 * MathUtils.smoothstep(progress, 0.23, 1) + yaw;
         renderer.render(scene, camera);
         return modelReveal.value;
       },
