@@ -2,13 +2,12 @@ import {
   ACESFilmicToneMapping,
   Box3,
   BoxGeometry,
-  BufferGeometry,
   Color,
   DirectionalLight,
   Group,
   HemisphereLight,
-  LineBasicMaterial,
-  LineSegments,
+  ShaderMaterial,
+  PlaneGeometry,
   MathUtils,
   Mesh,
   MeshBasicMaterial,
@@ -22,32 +21,55 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { applyGrainReveal } from './lionsGrainReveal';
 
 const MODEL_URL = '/sharon/projects/lions-robot.glb';
-const GRID_HALF_SIZE = 1.52;
+const GRID_HALF_SIZE = 1.94;
 const INITIAL_YAW = 1.56;
 const AZIMUTH = -2.37;
 const ELEVATION = 0.61;
 
-// The Lions site studio floor uses 21 lines in each direction. Use the same
-// geometry and ink, scaled to the smaller project card.
-function createStudioGrid(floor) {
-  const points = [];
-  for (let i = -10; i <= 10; i += 1) {
-    const offset = (i * GRID_HALF_SIZE) / 10;
-    points.push(
-      new Vector3(offset, floor, -GRID_HALF_SIZE),
-      new Vector3(offset, floor, GRID_HALF_SIZE),
-      new Vector3(-GRID_HALF_SIZE, floor, offset),
-      new Vector3(GRID_HALF_SIZE, floor, offset),
-    );
-  }
-  const geometry = new BufferGeometry().setFromPoints(points);
-  const material = new LineBasicMaterial({
-    color: 0x8ad1ca,
+// A second projected grid would shimmer as the viewing angle changes. Evaluate
+// the floor, the contact patch and the engraved index in one antialiased pass.
+function createStudioGrid(floor, reveal) {
+  const geometry = new PlaneGeometry(GRID_HALF_SIZE * 2, GRID_HALF_SIZE * 2);
+  const material = new ShaderMaterial({
+    uniforms: { angle: { value: 0 }, reveal, extent: { value: GRID_HALF_SIZE } },
     transparent: true,
-    opacity: 0.47,
     depthWrite: false,
+    vertexShader: `
+      varying vec2 point;
+      void main() {
+        point=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec2 point;
+      uniform float angle, reveal, extent;
+      float ring(float d,float w,float px) {
+        return 1.-smoothstep(w, w+px,abs(d));
+      }
+      void main(){
+        float r=length(point);
+        float px=max(.0005,fwidth(r));
+        vec2 uv=point/.152;
+        vec2 mid=abs(fract(uv-.5)-.5)/fwidth(uv);
+        float grid=1.-smoothstep(.02,.82,min(mid.x,mid.y));
+        float shade=1.-smoothstep(.41,1.05,r);
+        float theta=atan(point.y,point.x)+angle;
+        float sweep=1.-smoothstep(1.14,extent,r);
+        float bearing=ring(r-1.12,.002,px);
+        float tick=abs(fract(theta*18.0/3.14159265+.5)-.5);
+        float dots=ring(tick,.006,px*5.1)*ring(r-1.161,.018,px);
+        float index=ring(r-1.12,.009,px)*smoothstep(.63,.995,cos(theta));
+        float drafting=(grid*.275*(1.-shade*.75)+bearing*.35+dots*.51)*sweep;
+        float anchor=shade*.81;
+        vec3 pigment=mix(vec3(.075,.037,.047),vec3(1.,.71,.61),drafting/max(.001,drafting+anchor));
+        gl_FragColor=vec4(mix(pigment,vec3(1.,.31,.16),index),reveal*min(1.,anchor+drafting+index));
+      }`,
   });
-  return new LineSegments(geometry, material);
+  const plane = new Mesh(geometry, material);
+  plane.position.y = floor;
+  plane.rotation.x = -Math.PI / 2;
+  plane.renderOrder = -1;
+  return plane;
 }
 
 // The original site lights its metalwork with three studio reflection cards.
@@ -84,7 +106,7 @@ function fitStage(camera, bounds, floor) {
   const center = bounds.getCenter(new Vector3());
   const size = bounds.getSize(new Vector3());
   const orbitRadius = Math.hypot(size.x, size.z) / 2;
-  const target = new Vector3(0, floor + size.y * 0.4, 0);
+  const target = new Vector3(0, floor + size.y * 0.48, 0);
   const eye = new Vector3(
     Math.sin(AZIMUTH) * Math.cos(ELEVATION),
     Math.sin(ELEVATION),
@@ -147,7 +169,7 @@ export async function createLionsRobotScene(canvas) {
           if (value?.isTexture) textures.add(value);
         }
         if (material.transparent) material.depthWrite = false;
-        applyGrainReveal(material, modelReveal);
+        applyGrainReveal(material, modelReveal, { scan: true });
       }
     });
 
@@ -165,10 +187,9 @@ export async function createLionsRobotScene(canvas) {
     pivot.add(model);
     scene.add(pivot);
 
-    const grid = createStudioGrid(floor);
+    const grid = createStudioGrid(floor, gridReveal);
     geometries.add(grid.geometry);
     materials.add(grid.material);
-    applyGrainReveal(grid.material, gridReveal);
     scene.add(grid);
 
     const key = new DirectionalLight(0xffd5aa, 3.35);
@@ -187,7 +208,9 @@ export async function createLionsRobotScene(canvas) {
           previousWidth = width;
           previousHeight = height;
           const aspect = width / height;
-          camera.top = Math.max(halfHeight, halfWidth / aspect);
+          // Measured swept silhouette of the competition GLB, at this elevation:
+          // x �.961, y -1.081 to .991. Only the drafting grid may bleed.
+          camera.top = exhibit ? Math.max(1.31, 1.26 / aspect) : Math.max(halfHeight, halfWidth / aspect);
           camera.bottom = -camera.top;
           camera.right = camera.top * aspect;
           camera.left = -camera.right;
@@ -202,6 +225,7 @@ export async function createLionsRobotScene(canvas) {
             0.45 * MathUtils.smoothstep(progress, 0.38, 0.64)
           : 1.78 * MathUtils.smoothstep(progress, 0.23, 1);
         pivot.rotation.y = INITIAL_YAW + orbit + yaw;
+        grid.material.uniforms.angle.value = -pivot.rotation.y;
         renderer.render(scene, camera);
         return modelReveal.value;
       },

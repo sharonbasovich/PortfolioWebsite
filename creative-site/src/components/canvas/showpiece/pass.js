@@ -129,6 +129,67 @@ function ribbon(scene, straps) {
   };
 }
 
+// Guilloche stamped into the laminate. The mask is fixed to the plastic,
+// but the spectrum moves with its surface normal as you tug on the badge.
+function makeFoil(textures) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 320;
+  const ink = c.getContext('2d');
+  ink.fillStyle = '#fff';
+  ink.strokeStyle = '#fff';
+  ink.translate(160, 160);
+  ink.textAlign = 'center';
+  ink.font = 'bold 116px Arial';
+  ink.letterSpacing = '-10px';
+  ink.fillText('SB', -12, 40);
+  ink.beginPath();
+  ink.arc(79, 30, 11, 0, Math.PI * 2);
+  ink.fill();
+  ink.lineWidth = 3;
+  for (const d of [102, 150]) {
+    ink.beginPath();
+    ink.arc(0, 0, d, 0, 2 * Math.PI);
+    ink.stroke();
+  }
+  ink.lineWidth = 2;
+  for (let i = 0; i < 56; i++) {
+    ink.rotate(Math.PI / 28);
+    ink.beginPath();
+    ink.ellipse(0, 123, 24, 16, 0.63, 0, 2 * Math.PI);
+    ink.stroke();
+  }
+  const etch = new THREE.CanvasTexture(c);
+  textures.push(etch);
+  return new THREE.ShaderMaterial({
+    uniforms: { etch: { value: etch } },
+    vertexShader: `
+      varying vec2 coord;
+      varying vec3 n;
+      void main(){
+        n=normalMatrix*normal;
+        coord=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec2 coord;
+      varying vec3 n;
+      uniform sampler2D etch;
+      void main(){
+        vec2 p=coord*2.-1.;
+        float r=length(p);
+        float tilt=dot(n.xy,vec2(2.7,5.1));
+        float phase=dot(p,vec2(.76,.42))+tilt;
+        vec3 pearl=.72+.19*cos(4.8*phase+vec3(2.6,4.8,6.1));
+        float ray=cos(atan(p.y,p.x)*2.+2.5*tilt);
+        float blaze=exp(-7.*phase*phase);
+        vec3 silver=pearl*(.72+.18*ray)+.27*blaze;
+        float mark=texture2D(etch,coord).a;
+        vec3 relief=mix(vec3(.09,.13,.23),vec3(1.),smoothstep(.61,.72,r));
+        gl_FragColor=vec4(mix(silver,relief,mark*.86),1.);
+      }`,
+  });
+}
+
 export function makePass(scene, steel, textures) {
   const cards = textures.slice(0, 3);
   const weave = ribbon(scene, textures.slice(3));
@@ -152,6 +213,8 @@ export function makePass(scene, steel, textures) {
   box(card, 0.092, 0.048, 0.039, 0.346, steel, 0.007);
   box(card, 0.056, 0.014, 0.041, 0.346, onyx, 0.003);
   const face = artwork();
+  const foil = makeFoil(textures);
+  const stamp = new THREE.CircleGeometry(0.046, 48);
   const sides = [1, -1].map((sign, index) => {
     const material = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(0.19, 0.19, 0.19),
@@ -167,6 +230,10 @@ export function makePass(scene, steel, textures) {
     sheet.rotation.y = index * Math.PI;
     sheet.position.z = sign * 0.0118;
     card.add(sheet);
+    const seal = new THREE.Mesh(stamp, foil);
+    seal.position.set(0.168 * sign, -0.074, sign * 0.0122);
+    seal.rotation.y = sheet.rotation.y;
+    card.add(seal);
     return material;
   });
   const top = new THREE.Vector3();

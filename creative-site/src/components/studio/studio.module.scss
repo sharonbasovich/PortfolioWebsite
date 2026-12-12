@@ -758,10 +758,22 @@
     --hold: max(100svh, 410px);
   }
   .job {
-    padding-top: 58px;
+    padding-top: 82px;
+    padding-bottom: 36px;
   }
   .experience {
     font-size: 50px;
+    margin-bottom: 4svh;
+  }
+  .job h3 {
+    font-size: clamp(36px, min(5.35vw, 11svh), 60px);
+  }
+  .lead {
+    font-size: clamp(17px, min(1.76vw, 4svh), 22px);
+    margin-top: 1.1em;
+  }
+  .tools {
+    margin-top: 1.6em;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -992,8 +1004,8 @@
   }
   [data-lions-art] {
     background: transparent;
-    inset: 8% 1% 1% 5%;
-    transform: scale(1.13) translateY(var(--drift));
+    inset: max(8%, 58px) 0 0 4%;
+    transform: translateY(calc(var(--drift) * 0.58));
   }
   img {
     pointer-events: none;
@@ -1198,7 +1210,86 @@
     color: #2047df;
   }
 }
-@media (max-aspect-ratio: 1/1), (max-width: 730px), (max-height: 520px) {
+// Landscape needs the complete project, even with laptop browser chrome.
+@media (min-aspect-ratio: 1/1) and (max-height: 630px) {
+  .description {
+    padding-block: max(68px, 15svh) 6svh;
+    h3 {
+      font-size: min(7.9vw, 13svh);
+    }
+    p {
+      font-size: clamp(15px, 3.45svh, 20px);
+      line-height: 1.34;
+      margin: clamp(12px, 3.8svh, 24px) 0;
+    }
+  }
+  .check {
+    font-size: clamp(16px, 3.5svh, 21px);
+  }
+  .team {
+    font-size: min(15vw, 31svh);
+    top: 16%;
+  }
+  .flight img {
+    top: max(68px, 14%);
+    height: 60%;
+  }
+  .flightLine {
+    width: min(72%, 86svh);
+    bottom: 4.5%;
+  }
+  .studio .contact {
+    gap: 2svh;
+    padding-top: calc(65px + 3svh);
+    padding-bottom: max(2svh, env(safe-area-inset-bottom));
+  }
+  .closeTitle > div {
+    font-size: min(21vw, 28svh);
+  }
+  .connect p {
+    font-size: clamp(16px, 3svh, 20px);
+  }
+  .mail {
+    font-size: min(5vw, 10svh);
+  }
+  .endNav {
+    padding: 12px 0 4px;
+    gap: 10px;
+    font-size: 16px;
+  }
+  .up {
+    width: 42px;
+    height: 42px;
+  }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .header[data-past] {
+    height: 54px;
+  }
+  .description {
+    padding-block: 61px 4svh;
+    p {
+      font-size: clamp(14px, 2vw, 16px);
+    }
+    h3 {
+      font-size: min(7.8vw, 12svh);
+    }
+  }
+  .endNav {
+    grid-template-columns: 1fr auto auto;
+    gap: 3vw;
+    span {
+      font-size: 13px;
+    }
+  }
+  .closeTitle > div {
+    font-size: 24svh;
+  }
+  .studio .contact {
+    padding-top: 60px;
+  }
+}
+@media (max-aspect-ratio: 1/1), (max-width: 730px) and (min-height: 520px), (max-width: 579px) {
   .project {
     min-height: auto;
   }
@@ -1239,7 +1330,7 @@
       background: linear-gradient(180deg, var(--base), transparent 20%);
     }
     [data-lions-art] {
-      inset: 5% 0;
+      inset: 3% 0 0;
     }
   }
   .team {

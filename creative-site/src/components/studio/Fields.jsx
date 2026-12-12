@@ -3,15 +3,14 @@ import apex from './apex.json';
 import s from './studio.module.scss';
 
 const { points } = apex;
-const line = points
-  .map(
-    ([t, a], i) =>
-      (i ? 'L' : 'M') +
-      ((t * 1000) / points[points.length - 1][0]).toFixed(2) +
-      ',' +
-      (142 - a * 0.0043).toFixed(2),
+const projected = (t, a) =>
+  ((t * 1000) / points[points.length - 1][0]).toFixed(2) + ',' + (142 - a * 0.0043).toFixed(2);
+const gaps = points
+  .map(([t, a], i) =>
+    i && t - points[i - 1][0] > 60 ? 'M' + projected(...points[i - 1]) + 'L' + projected(t, a) : '',
   )
   .join(' ');
+const line = points.map(([t, a], i) => (i && t - points[i - 1][0] <= 60 ? 'L' : 'M') + projected(t, a)).join(' ');
 
 // Each point is a timestamped APEX tracker observation, in seconds and metres.
 // Use the nearest sample during scrubbing. Don't report invented intermediate fixes.
@@ -23,8 +22,10 @@ export function Flight() {
     const track = el.closest('article') || el;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const label = el.querySelector('output');
-    const mark = el.querySelector('circle');
+    const mark = el.querySelector('circle:last-child');
     const trace = el.querySelector('[data-trace]');
+    const guide = el.querySelector('[data-guide]');
+    const wave = el.querySelector('[data-wave]');
     let frame = 0,
       pointer = null;
     const draw = () => {
@@ -38,6 +39,9 @@ export function Flight() {
       const [time, alt] = point;
       const x = (time * 1000) / points[points.length - 1][0];
       const y = 142 - alt * 0.0043;
+      wave.setAttribute('cx', x);
+      wave.setAttribute('cy', y);
+      guide.setAttribute('transform', 'translate(' + x + ' ' + y + ')');
       mark.setAttribute('cx', x);
       mark.setAttribute('cy', y);
       trace.setAttribute('width', x);
@@ -49,7 +53,8 @@ export function Flight() {
     };
     const scrub = (e) => {
       if (reduce.matches || e.pointerType === 'touch') return;
-      const rect = el.getBoundingClientRect();
+      const plot = el.querySelector('svg').getBoundingClientRect();
+      const rect = e.clientY >= plot.top - 14 ? plot : el.getBoundingClientRect();
       pointer = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
       schedule();
     };
@@ -79,15 +84,18 @@ export function Flight() {
       <img loading="lazy" alt="" src="/sharon/projects/flight-rig.webp" />
       <div className={s.flightLine}>
         <output>29,904 m</output>
-        <svg viewBox="-12 0 1024 156" aria-hidden="true" fill="none">
+        <svg viewBox="-24 -12 1048 180" aria-hidden="true" fill="none">
           <defs>
             <clipPath id="played">
               <rect data-trace="" width="0" height="160" />
             </clipPath>
           </defs>
-          <path d={line} stroke="white" strokeOpacity=".33" strokeWidth="3" />
+          <path d={gaps} stroke="#ffd79d" strokeDasharray="4 5" strokeWidth="3" />
+          <path d={line} stroke="white" strokeOpacity=".45" strokeWidth="3" />
           <path d={line} stroke="white" strokeWidth="3" clipPath="url(#played)" />
-          <circle cx="495" cy="14" r="9" fill="white" stroke="#fff6" strokeWidth="13" />
+          <path data-guide="" d="M0,9V160" stroke="white" strokeWidth="2" strokeOpacity=".38" />
+          <circle cx="495" cy="14" r="18" data-wave="" fill="#fff2" stroke="#fffb" strokeWidth="2" />
+          <circle cx="495" cy="14" r="8" fill="white" />
         </svg>
       </div>
     </div>

@@ -9,7 +9,7 @@ export const GRAIN_GLSL = `
   }
 `;
 
-export function applyGrainReveal(material, progress, {ordered=false} = {}) {
+export function applyGrainReveal(material, progress, { ordered = false, scan = false } = {}) {
   const sprite = material.isSpriteMaterial;
   const vertexHook = sprite ? 'gl_Position = projectionMatrix * mvPosition;' : '#include <project_vertex>';
   // Sprite vertices are already rotated and offset in view space at this
@@ -19,34 +19,51 @@ export function applyGrainReveal(material, progress, {ordered=false} = {}) {
           dot(viewMatrix[1].xyz, mvPosition.xyz), dot(viewMatrix[2].xyz, mvPosition.xyz));`
     : 'vDiagramPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;';
   const orderVarying = ordered ? 'varying float vRevealOrder;' : '';
-  const threshold = ordered ? 'clamp((diagramReveal - vRevealOrder) * 6.0, 0.0, 1.0)' : 'diagramReveal';
+  const threshold = scan
+    ? 'clamp(diagramReveal * 2.25 - vDiagramPosition.y * .8, 0., 1.)'
+    : ordered
+      ? 'clamp((diagramReveal - vRevealOrder) * 6.0, 0.0, 1.0)'
+      : 'diagramReveal';
 
-  material.customProgramCacheKey = () => `diagram-grain-${sprite ? 'sprite' : 'shape'}-${ordered}`;
-  material.onBeforeCompile = shader => {
+  material.customProgramCacheKey = () => `diagram-grain-${sprite ? 'sprite' : 'shape'}-${ordered}-${scan}`;
+  material.onBeforeCompile = (shader) => {
     shader.uniforms.diagramReveal = progress;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
+      .replace(
+        '#include <common>',
+        `#include <common>
         varying vec3 vDiagramPosition;
         ${orderVarying}
         ${ordered ? 'attribute float revealOrder;' : ''}
-      `)
-      .replace(vertexHook, `${vertexHook}
+      `,
+      )
+      .replace(
+        vertexHook,
+        `${vertexHook}
         ${grainPosition}
         ${ordered ? 'vRevealOrder = revealOrder;' : ''}
-      `);
+      `,
+      );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
+      .replace(
+        '#include <common>',
+        `#include <common>
         varying vec3 vDiagramPosition;
         ${orderVarying}
         uniform float diagramReveal;
         ${GRAIN_GLSL}
-      `)
-      .replace('#include <alphahash_fragment>', `#include <alphahash_fragment>
+      `,
+      )
+      .replace(
+        '#include <alphahash_fragment>',
+        `#include <alphahash_fragment>
         if (diagramReveal < 0.9999) {
           float threshold = ${threshold};
           if (threshold <= 0.0 || grainCell(vDiagramPosition) > threshold) discard;
+          ${scan ? 'diffuseColor.rgb += vec3(1.,.21,.075) * (1.-smoothstep(.25,.93,threshold));' : ''}
         }
-      `);
+      `,
+      );
   };
   return material;
 }
