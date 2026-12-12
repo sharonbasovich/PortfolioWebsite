@@ -6,7 +6,8 @@ import { loadPass } from './pass';
 
 const { clamp, damp } = THREE.MathUtils;
 const fullTurn = 2 * Math.PI;
-const heroLabel = 'Skyline and mechanical switch keychain. Drag or use the left and right arrow keys to rotate.';
+const heroLabel =
+  'Skyline and mechanical switch keychain. Drag or use arrow keys to rotate. Tap the switch or car, or press Enter, for lights.';
 const badges = ['Abstract', 'RBC', 'Magna International'];
 
 function showPoster(canvas, options) {
@@ -40,6 +41,27 @@ function stage(canvas, options) {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.02;
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  let controls = [];
+  let lightsOn = false;
+  let pressedAt = -Infinity;
+  let tap = null;
+  function toggleLights() {
+    pressedAt = performance.now();
+    lightsOn = !lightsOn;
+    canvas.setAttribute('aria-pressed', String(lightsOn));
+    refresh();
+  }
+  function hitsCharm(event) {
+    const rect = canvas.getBoundingClientRect();
+    ndc.set(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      1 - ((event.clientY - rect.top) / rect.height) * 2,
+    );
+    ray.setFromCamera(ndc, camera);
+    return ray.intersectObjects(controls, false).length !== 0;
+  }
   const input = {
     x: 0,
     y: 0,
@@ -64,6 +86,8 @@ function stage(canvas, options) {
     dark: false,
     turns: 0,
     halfHeight: 0.56,
+    switchTravel: 0,
+    light: 0,
     drag: 0,
     delta: 0,
     fling: 0,
@@ -161,10 +185,19 @@ function stage(canvas, options) {
         'aria-label',
         badgeId < 0
           ? heroLabel
-          : badges[badgeId] + ' internship pass. Drag or use left and right arrow keys to tilt the badge.',
+          : badges[badgeId] + ' internship pass. Drag or use arrow keys to tilt. Press Enter for the car lights.',
       );
     }
     pose.time = reduce.matches ? 0 : pose.time + dt;
+    // Key travel bottoms out quickly, then the spring returns under load.
+    const elapsed = Math.max(0, timestamp - pressedAt);
+    pose.switchTravel =
+      reduce.matches || elapsed > 620
+        ? 0
+        : elapsed < 82
+          ? THREE.MathUtils.smoothstep(elapsed, 0, 82)
+          : Math.exp(-(elapsed - 82) / 108) * Math.cos((elapsed - 82) / 68);
+    pose.light = reduce.matches ? Number(lightsOn) : damp(pose.light, Number(lightsOn), lightsOn ? 21 : 9, dt);
     pose.dark = options.current.dark;
     compose(pose);
     renderer.render(scene, camera);
@@ -233,6 +266,7 @@ function stage(canvas, options) {
   }
   function press(event) {
     if (!event.isPrimary || event.button !== 0 || input.id !== null) return;
+    tap = { x: event.clientX, y: event.clientY, start: event.timeStamp };
     input.id = event.pointerId;
     input.spin = 0;
     input.drag = 0;
@@ -244,6 +278,15 @@ function stage(canvas, options) {
   }
   function release(event) {
     if (input.id === null || (event.pointerId != null && input.id !== event.pointerId)) return;
+    if (
+      tap &&
+      event.type === 'pointerup' &&
+      event.timeStamp - tap.start < 550 &&
+      Math.hypot(event.clientX - tap.x, event.clientY - tap.y) <= 6 &&
+      hitsCharm(event)
+    )
+      toggleLights();
+    tap = null;
     if (event.type !== 'pointerup' || event.timeStamp - input.lastMove > 80 || reduce.matches) input.spin = 0;
     const id = input.id;
     input.id = null;
@@ -258,6 +301,11 @@ function stage(canvas, options) {
     if (input.id === null) input.drag = 0;
   }
   function keyboard(event) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (!event.repeat) toggleLights();
+      return;
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home') return;
     event.preventDefault();
     input.spin = 0;
@@ -344,6 +392,11 @@ function stage(canvas, options) {
         return;
       }
       passTextures = assets.slice(2).map((asset) => asset.value);
+      for (const asset of assets.slice(0, 2)) {
+        asset.value.scene.traverse((node) => {
+          if (node.isMesh) controls.push(node);
+        });
+      }
       compose = assemble(scene, assets[0].value.scene, assets[1].value.scene, passTextures);
       refresh();
     })
@@ -396,7 +449,9 @@ export default function Showpiece({ dark = false, active = true, progressRef, tu
     <canvas
       ref={surface}
       tabIndex={0}
-      role="group"
+      role="button"
+      aria-pressed="false"
+      aria-keyshortcuts="Enter Space ArrowLeft ArrowRight Home"
       aria-label={heroLabel}
       style={{ display: 'block', width: '100%', height: '100%', cursor: 'grab', touchAction: 'pan-y pinch-zoom' }}
     />

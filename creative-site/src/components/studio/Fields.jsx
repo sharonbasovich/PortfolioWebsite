@@ -20,6 +20,7 @@ export function Flight() {
   useEffect(() => {
     const el = root.current;
     const scroll = el.closest('main');
+    const track = el.closest('article') || el;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const label = el.querySelector('output');
     const mark = el.querySelector('circle');
@@ -28,10 +29,10 @@ export function Flight() {
       pointer = null;
     const draw = () => {
       frame = 0;
-      const box = el.getBoundingClientRect();
+      const box = track.getBoundingClientRect();
       if (box.bottom < 0 || box.top > scroll.clientHeight) return;
       const phase = (scroll.clientHeight - box.top) / (scroll.clientHeight + box.height);
-      const pct = pointer ?? (reduce.matches ? 0.49 : Math.min(1, Math.max(0, (phase - 0.15) / 0.7)));
+      const pct = reduce.matches ? 0.49 : (pointer ?? Math.min(1, Math.max(0, (phase - 0.17) / 0.66)));
       const t = pct * points[points.length - 1][0];
       const point = points.reduce((best, item) => (Math.abs(item[0] - t) < Math.abs(best[0] - t) ? item : best));
       const [time, alt] = point;
@@ -47,6 +48,7 @@ export function Flight() {
       if (!frame) frame = requestAnimationFrame(draw);
     };
     const scrub = (e) => {
+      if (reduce.matches || e.pointerType === 'touch') return;
       const rect = el.getBoundingClientRect();
       pointer = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
       schedule();
@@ -57,18 +59,18 @@ export function Flight() {
     };
     el.addEventListener('pointermove', scrub);
     el.addEventListener('pointerleave', release);
-    scroll.addEventListener('scroll', schedule, { passive: true });
+    scroll.addEventListener('scroll', release, { passive: true });
     const resize = new ResizeObserver(schedule);
     resize.observe(el);
-    reduce.addEventListener('change', schedule);
+    reduce.addEventListener('change', release);
     draw();
     return () => {
       resize.disconnect();
       cancelAnimationFrame(frame);
       el.removeEventListener('pointermove', scrub);
       el.removeEventListener('pointerleave', release);
-      scroll.removeEventListener('scroll', schedule);
-      reduce.removeEventListener('change', schedule);
+      scroll.removeEventListener('scroll', release);
+      reduce.removeEventListener('change', release);
     };
   }, []);
   return (
@@ -102,6 +104,7 @@ export function Field({ compute }) {
     if (!ctx) return undefined;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const scroller = canvas.closest('main');
+    const track = canvas.closest('article') || canvas;
     const { sin, cos, exp, pow } = Math;
     let desiredX = 0.56,
       desiredY = 0.51,
@@ -114,7 +117,7 @@ export function Field({ compute }) {
     const draw = () => {
       frame = 0;
       if (!visible || document.hidden) return;
-      const box = canvas.getBoundingClientRect();
+      const box = track.getBoundingClientRect();
       const t = reduce.matches ? 0.5 : (scroller.clientHeight - box.top) / (scroller.clientHeight + box.height);
       x += (desiredX - x) * 0.16;
       y += (desiredY - y) * 0.16;
@@ -203,7 +206,7 @@ export function Field({ compute }) {
     );
     observer.observe(canvas);
     const move = (e) => {
-      if (reduce.matches) return;
+      if (reduce.matches || e.pointerType === 'touch') return;
       const rect = canvas.getBoundingClientRect();
       desiredX = (e.clientX - rect.left) / rect.width;
       desiredY = (e.clientY - rect.top) / rect.height;
@@ -214,6 +217,14 @@ export function Field({ compute }) {
       over = false;
       schedule();
     };
+    const reset = () => {
+      over = false;
+      force = 0;
+      x = desiredX = 0.56;
+      y = desiredY = 0.51;
+      schedule();
+    };
+    reduce.addEventListener('change', reset);
     scroller.addEventListener('scroll', schedule, { passive: true });
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerleave', leave);
@@ -222,6 +233,7 @@ export function Field({ compute }) {
       observer.disconnect();
       watch.disconnect();
       cancelAnimationFrame(frame);
+      reduce.removeEventListener('change', reset);
       scroller.removeEventListener('scroll', schedule);
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerleave', leave);

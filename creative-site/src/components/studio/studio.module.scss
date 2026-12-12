@@ -192,8 +192,9 @@
   transform-origin: left;
 }
 .studio .opening {
+  // The intro and sticky artwork share one stacking context so the arrow
+  // can be hit even where the transparent canvas covers the entire phone.
   margin-top: calc(-1 * var(--hold));
-  isolation: isolate;
   position: relative;
   overflow: hidden;
   min-height: max(100svh, 590px);
@@ -311,7 +312,7 @@
 }
 .down {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   left: var(--pad);
   bottom: 5.2svh;
   width: clamp(46px, 4.1vw, 78px);
@@ -389,8 +390,9 @@
     margin-top: 0.6svh;
   }
   .down {
-    width: 42px;
-    bottom: 3svh;
+    width: 44px;
+    bottom: 2.4svh;
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
   }
   .lines {
     height: 58%;
@@ -443,7 +445,7 @@
       display: none;
     }
     .theme {
-      width: 7vw;
+      width: max(7vw, 30px);
       svg {
         width: 19px;
       }
@@ -1071,12 +1073,18 @@
 .project[data-case='3'] .art {
   background: radial-gradient(ellipse at 54% 39%, #612730, #17141d 73%);
 }
+.project[data-case='2'] .plane {
+  mask-image: radial-gradient(ellipse 38% 24% at 53% 44%, #0000 36%, #0002 57%, black 100%);
+}
+.project[data-case='3'] .plane {
+  mask-image: radial-gradient(ellipse 40% 31% at 53% 47%, #0000 38%, #0001 62%, black 100%);
+}
 .hpc,
 .marble {
   position: relative;
   width: 44%;
   transform: translate(7%, calc(-26% + var(--drift)));
-  filter: grayscale(1) invert(1) brightness(1.25) contrast(0.84) drop-shadow(0 7px 18px #031a1acf);
+  filter: grayscale(1) invert(1) brightness(1.48) contrast(0.39) brightness(1.46) drop-shadow(0 7px 16px #041e1cca);
   transition: scale 0.7s var(--ease);
 }
 .hpc {

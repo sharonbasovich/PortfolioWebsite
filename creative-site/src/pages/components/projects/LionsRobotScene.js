@@ -1,7 +1,22 @@
 import {
-  ACESFilmicToneMapping, Box3, BoxGeometry, BufferGeometry, Color, DirectionalLight,
-  Group, HemisphereLight, LineBasicMaterial, LineSegments, MathUtils, Mesh,
-  MeshBasicMaterial, OrthographicCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping,
+  Box3,
+  BoxGeometry,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
+  MathUtils,
+  Mesh,
+  MeshBasicMaterial,
+  OrthographicCamera,
+  PMREMGenerator,
+  Scene,
+  Vector3,
+  WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { applyGrainReveal } from './lionsGrainReveal';
@@ -17,7 +32,7 @@ const ELEVATION = 0.61;
 function createStudioGrid(floor) {
   const points = [];
   for (let i = -10; i <= 10; i += 1) {
-    const offset = i * GRID_HALF_SIZE / 10;
+    const offset = (i * GRID_HALF_SIZE) / 10;
     points.push(
       new Vector3(offset, floor, -GRID_HALF_SIZE),
       new Vector3(offset, floor, GRID_HALF_SIZE),
@@ -43,7 +58,7 @@ function createStudioEnvironment(renderer) {
   const geometry = new BoxGeometry(1, 1, 1);
   const materials = [];
   const cards = [
-    { color: 0xffdcba, power: 5.5, size: [4.2, 0.12, 7], position: [-4, 6, 2], tilt: -0.30 },
+    { color: 0xffdcba, power: 5.5, size: [4.2, 0.12, 7], position: [-4, 6, 2], tilt: -0.3 },
     { color: 0xb3d9ff, power: 4.2, size: [0.12, 6, 3], position: [5, 2, -3], tilt: 0 },
     { color: 0xe1f0e7, power: 3.8, size: [6, 0.09, 1.1], position: [0, 4, -5], tilt: 0.18 },
   ];
@@ -96,7 +111,7 @@ function fitStage(camera, bounds, floor) {
       }
     }
   }
-  return { center, halfWidth: halfWidth / 0.90, halfHeight: halfHeight / 0.92 };
+  return { center, halfWidth: halfWidth / 0.9, halfHeight: halfHeight / 0.92 };
 }
 
 export async function createLionsRobotScene(canvas) {
@@ -167,7 +182,7 @@ export async function createLionsRobotScene(canvas) {
     let previousWidth = 0;
     let previousHeight = 0;
     return {
-      draw(progress, width, height, yaw = 0) {
+      draw(progress, width, height, yaw = 0, exhibit = false) {
         if (width !== previousWidth || height !== previousHeight) {
           previousWidth = width;
           previousHeight = height;
@@ -179,9 +194,14 @@ export async function createLionsRobotScene(canvas) {
           camera.updateProjectionMatrix();
           renderer.setSize(width, height, false);
         }
-        gridReveal.value = MathUtils.smoothstep(progress, 0.035, 0.34);
-        modelReveal.value = MathUtils.smoothstep(progress, 0.10, 0.76);
-        pivot.rotation.y = INITIAL_YAW + 1.78 * MathUtils.smoothstep(progress, 0.23, 1) + yaw;
+        gridReveal.value = MathUtils.smoothstep(progress, 0.035, exhibit ? 0.21 : 0.34);
+        modelReveal.value = MathUtils.smoothstep(progress, 0.1, exhibit ? 0.395 : 0.76);
+        const orbit = exhibit
+          ? 0.48 +
+            1.72 * MathUtils.smoothstep(progress, 0.1, 0.91) +
+            0.45 * MathUtils.smoothstep(progress, 0.38, 0.64)
+          : 1.78 * MathUtils.smoothstep(progress, 0.23, 1);
+        pivot.rotation.y = INITIAL_YAW + orbit + yaw;
         renderer.render(scene, camera);
         return modelReveal.value;
       },

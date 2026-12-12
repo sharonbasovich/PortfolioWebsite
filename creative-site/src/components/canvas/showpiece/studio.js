@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { coupleSwitch } from './lighting';
 import { makePass } from './pass.js';
 
 const { PI, cos, sin } = Math;
@@ -31,6 +32,10 @@ export function studioMap(renderer) {
   card(-3, 5, 1.2, 5.1, 6.8, 4.6, 0xfafcff, -0.21);
   card(1.6, 3.4, -4, 9.8, 1.35, 7.8, 0xe6f2ff, -0.12);
   card(2, 1.12, -4.7, 8.5, 0.2, 11, 0xffffff, -0.12);
+  // Long horizon and an offset softbox give the windscreen a highlight
+  // even at the initial yaw, before anyone touches the scene.
+  card(-3.7, 1.8, 3.5, 4.8, 0.44, 2.9, 0xb9d8ff, -0.51);
+  card(-3.7, 1.32, 3.65, 4.8, 0.095, 4.2, 0xf0f5ff, -0.51);
   card(-4, -0.08, 1, 5.7, 1.8, 0.009);
   card(-4.1, 1.35, 0.45, 5.7, 0.26, 8.8);
   card(4.8, 1.68, 0.16, 1.35, 4.7, 4, 0xd6ebff, 0.41);
@@ -275,6 +280,7 @@ export function assemble(scene, car, key, textures) {
   const rightChain = makeChain(scene, steel, [0, 0.409, -0.07], -0.51);
   const carSpring = makeSuspension(72, 6.3);
   const switchSpring = makeSuspension(125, 7.2);
+  const actuate = coupleSwitch(car, key);
   const pass = textures && makePass(scene, steel, textures);
   const carShadow = softShadow(scene);
   const keyShadow = softShadow(scene);
@@ -341,6 +347,7 @@ export function assemble(scene, car, key, textures) {
       0.35 + 0.06 * sway - speed * 0.41 + roll * dress - switchLag * 0.24,
       'ZXY',
     );
+    actuate(pose);
     const pivot = pass?.(ring, radius, pose, scale, swing, roll);
     leftChain(car, ring, speed * -0.036, dress, carLag, time, turns, pivot);
     rightChain(key, ring, speed * -0.045, dress, switchLag, time, turns, pivot);
